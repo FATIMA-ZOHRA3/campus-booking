@@ -8,7 +8,7 @@ A small Spring Boot web app to view, book and cancel campus rooms.
 ## Rules
 - Java 21, Spring Boot, Thymeleaf, Spring Data JPA, H2. Use jakarta.* imports.
 - Organise code by feature (room, booking), not by layer.
-- Use the terms defined in GLOSSARY.md, exactly, in class and method names too.
+- Use the terms defined in docs/GLOSSARY.md, exactly, in class and method names too.
 - Write a failing test before any code.
 - Run verify before every commit.
 - Never delete or weaken an existing test without asking.
