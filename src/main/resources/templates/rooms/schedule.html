@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+    <title th:text="${room.name} + ' - Room Schedule'">Room Schedule</title>
+</head>
+<body>
+<section class="card">
+    <p><a th:href="@{/}">Back to Rooms</a></p>
+    <h2 th:text="${room.name}">Room name</h2>
+    <p class="kind" th:text="${room.kind.label}">Kind</p>
+
+    <div th:if="${message != null}" class="message" th:text="${message}">Message</div>
+
+    <form th:action="@{'/rooms/' + ${room.id}}" method="get">
+        <label for="date">Date</label>
+        <input id="date" type="date" name="date"
+               th:value="${selectedDate}"
+               th:attr="min=${today},max=${maxDate}"/>
+        <button type="submit">View schedule</button>
+    </form>
+
+    <p th:if="${sunday}" style="margin-top:1rem; font-weight:600;">Rooms cannot be booked on Sunday.</p>
+
+    <table th:if="${!sunday}" style="margin-top:1rem;">
+        <thead>
+        <tr>
+            <th>Time Slot</th>
+            <th>Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="slot : ${timeSlots}">
+            <td th:text="${slot.display}">08:00-09:00</td>
+            <td th:text="${slot.label}">Free</td>
+        </tr>
+        </tbody>
+    </table>
+</section>
+</body>
+</html>
