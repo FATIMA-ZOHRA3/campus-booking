@@ -79,6 +79,34 @@ class SelectedUserSwitcherTest {
                 .andExpect(content().string(containsString("Alice (STUDENT)")));
     }
 
+    @Test
+    void switchingSelectedUserWithExternalRefererRedirectsToHome() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String bobId = extractOptionValue(
+                mockMvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString(), "Bob");
+
+        mockMvc.perform(post("/selected-user")
+                        .session(session)
+                        .param("userId", bobId)
+                        .header("Referer", "https://evil.example/x"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void switchingSelectedUserWithSameHostRefererRedirectsToPathAndQuery() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String bobId = extractOptionValue(
+                mockMvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString(), "Bob");
+
+        mockMvc.perform(post("/selected-user")
+                        .session(session)
+                        .param("userId", bobId)
+                        .header("Referer", "http://localhost/rooms/1?date=2026-12-16"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/1?date=2026-12-16"));
+    }
+
     private String extractOptionValue(String html, String name) {
         String marker = ">" + name + " (";
         int nameIndex = html.indexOf(marker);
