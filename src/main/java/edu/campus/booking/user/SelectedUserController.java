@@ -62,7 +62,7 @@ public class SelectedUserController {
 
     private String localPathOrRoot(URI uri) {
         String path = uri.getRawPath();
-        if (path == null || path.isBlank() || !path.startsWith("/")) {
+        if (path == null || path.isBlank() || !path.startsWith("/") || path.startsWith("//")) {
             path = "/";
         }
         String query = uri.getRawQuery();

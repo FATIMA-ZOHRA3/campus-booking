@@ -107,6 +107,62 @@ class SelectedUserSwitcherTest {
                 .andExpect(redirectedUrl("/rooms/1?date=2026-12-16"));
     }
 
+    @Test
+    void sameHostProtocolRelativeRefererRedirectsToRoot() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String bobId = extractOptionValue(
+                mockMvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString(), "Bob");
+
+        mockMvc.perform(post("/selected-user")
+                        .session(session)
+                        .param("userId", bobId)
+                        .header("Referer", "http://localhost//evil.example/x"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void sameHostTripleSlashRefererRedirectsToRoot() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String bobId = extractOptionValue(
+                mockMvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString(), "Bob");
+
+        mockMvc.perform(post("/selected-user")
+                        .session(session)
+                        .param("userId", bobId)
+                        .header("Referer", "http://localhost///evil.example"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void javascriptRefererRedirectsToRoot() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String bobId = extractOptionValue(
+                mockMvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString(), "Bob");
+
+        mockMvc.perform(post("/selected-user")
+                        .session(session)
+                        .param("userId", bobId)
+                        .header("Referer", "javascript:alert(1)"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void malformedRefererRedirectsToRoot() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        String bobId = extractOptionValue(
+                mockMvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString(), "Bob");
+
+        mockMvc.perform(post("/selected-user")
+                        .session(session)
+                        .param("userId", bobId)
+                        .header("Referer", "http://%"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+    }
+
     private String extractOptionValue(String html, String name) {
         String marker = ">" + name + " (";
         int nameIndex = html.indexOf(marker);
