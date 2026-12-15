@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+    <title>Rooms - Campus room booking</title>
+</head>
+<body>
+<section class="card">
+    <h2>Rooms</h2>
+    <p>Choose a room to see its schedule.</p>
+    <table>
+        <thead>
+        <tr>
+            <th>Room</th>
+            <th>Kind</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="room : ${rooms}">
+            <td th:text="${room.name}">Room name</td>
+            <td class="kind" th:text="${room.kind.label}">Kind</td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(rooms)}">
+            <td colspan="2">No rooms available.</td>
+        </tr>
+        </tbody>
+    </table>
+</section>
+</body>
+</html>

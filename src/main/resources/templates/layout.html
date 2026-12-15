@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:replace="${title}">Campus room booking</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; background: #f7f7f5; color: #222; }
+        header { background: #1f4b6e; color: #fff; padding: 1rem; }
+        header h1 { margin: 0 0 0.5rem 0; font-size: 1.4rem; }
+        nav a { color: #fff; margin-right: 1rem; text-decoration: none; font-weight: 600; }
+        main { max-width: 900px; margin: 0 auto; padding: 1rem; }
+        .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid #e5e5e5; }
+        .kind { font-size: 0.95rem; color: #444; }
+        @media (max-width: 600px) {
+            th, td { padding: 0.6rem 0.4rem; }
+            header h1 { font-size: 1.2rem; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Campus room booking</h1>
+    <nav>
+        <a th:href="@{/}">Rooms</a>
+        <a th:href="@{/my-bookings}">My Bookings</a>
+    </nav>
+</header>
+<main>
+    <div th:replace="${content}"></div>
+</main>
+</body>
+</html>
