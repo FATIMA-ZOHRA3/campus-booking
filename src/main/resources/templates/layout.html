@@ -9,11 +9,14 @@
         header { background: #1f4b6e; color: #fff; padding: 1rem; }
         header h1 { margin: 0 0 0.5rem 0; font-size: 1.4rem; }
         nav a { color: #fff; margin-right: 1rem; text-decoration: none; font-weight: 600; }
+        .user-switcher { margin-top: 0.75rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .user-switcher select, .user-switcher button { padding: 0.35rem 0.5rem; }
         main { max-width: 900px; margin: 0 auto; padding: 1rem; }
         .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 1rem; }
         table { width: 100%; border-collapse: collapse; }
         th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid #e5e5e5; }
         .kind { font-size: 0.95rem; color: #444; }
+        .message { padding: 0.75rem; margin-bottom: 1rem; border-radius: 6px; background: #eef6ff; border: 1px solid #c9def5; }
         @media (max-width: 600px) {
             th, td { padding: 0.6rem 0.4rem; }
             header h1 { font-size: 1.2rem; }
@@ -27,6 +30,16 @@
         <a th:href="@{/}">Rooms</a>
         <a th:href="@{/my-bookings}">My Bookings</a>
     </nav>
+    <form class="user-switcher" th:action="@{/selected-user}" method="post">
+        <label for="selectedUserId">Selected User</label>
+        <select id="selectedUserId" name="userId">
+            <option th:each="user : ${allUsers}"
+                    th:value="${user.id}"
+                    th:text="${user.name + ' (' + user.role + ')'}"
+                    th:selected="${selectedUser != null and user.id == selectedUser.id}">User</option>
+        </select>
+        <button type="submit">Switch</button>
+    </form>
 </header>
 <main>
     <div th:replace="${content}"></div>

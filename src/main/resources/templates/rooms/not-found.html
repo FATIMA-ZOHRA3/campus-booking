@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+    <title>Room not found - Campus room booking</title>
+</head>
+<body>
+<section class="card">
+    <h2>Room not found</h2>
+    <p>The room you asked for does not exist.</p>
+    <p><a th:href="@{/}">Back to Rooms</a></p>
+</section>
+</body>
+</html>
