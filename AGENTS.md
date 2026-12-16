@@ -12,3 +12,4 @@ A small Spring Boot web app to view, book and cancel campus rooms.
 - Write a failing test before any code.
 - Run verify before every commit.
 - Never delete or weaken an existing test without asking.
+- Tests fix the Clock from the campus local time (LocalDateTime at Africa/Casablanca), never from a UTC instant. Run the tests with Java 21 like the CI.
