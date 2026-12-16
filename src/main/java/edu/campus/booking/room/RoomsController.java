@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,15 +17,20 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import edu.campus.booking.TimeConfig;
+import edu.campus.booking.user.Role;
+import edu.campus.booking.user.SelectedUserService;
+import edu.campus.booking.user.User;
 
 @Controller
 public class RoomsController {
 
     private final RoomRepository roomRepository;
+    private final SelectedUserService selectedUserService;
     private final Clock clock;
 
-    public RoomsController(RoomRepository roomRepository, Clock clock) {
+    public RoomsController(RoomRepository roomRepository, SelectedUserService selectedUserService, Clock clock) {
         this.roomRepository = roomRepository;
+        this.selectedUserService = selectedUserService;
         this.clock = clock;
     }
 
@@ -39,16 +45,17 @@ public class RoomsController {
                                @RequestParam(name = "date", required = false)
                                @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
                                Model model,
-                               HttpServletResponse response) {
+                               HttpServletResponse response,
+                               HttpSession session) {
         return roomRepository.findById(id)
-                .map(room -> showRoomSchedule(room, date, model))
+                .map(room -> showRoomSchedule(room, date, model, session))
                 .orElseGet(() -> {
                     response.setStatus(HttpServletResponse.SC_NOT_FOUND);
                     return "rooms/not-found";
                 });
     }
 
-    private String showRoomSchedule(Room room, LocalDate date, Model model) {
+    private String showRoomSchedule(Room room, LocalDate date, Model model, HttpSession session) {
         LocalDate today = LocalDate.now(clock.withZone(TimeConfig.CAMPUS_ZONE));
         LocalDate maxDate = today.plusDays(14);
         LocalDate selectedDate = (date == null) ? today : date;
@@ -62,36 +69,41 @@ public class RoomsController {
             selectedDate = today;
         }
 
+        User selectedUser = selectedUserService.getSelectedUser(session);
         model.addAttribute("room", room);
         model.addAttribute("selectedDate", selectedDate);
         model.addAttribute("today", today);
         model.addAttribute("maxDate", maxDate);
         model.addAttribute("sunday", selectedDate.getDayOfWeek() == DayOfWeek.SUNDAY);
         model.addAttribute("message", message);
-        model.addAttribute("timeSlots", timeSlotsFor(selectedDate, today));
+        model.addAttribute("timeSlots", timeSlotsFor(room, selectedDate, today, selectedUser));
         return "rooms/schedule";
     }
 
-    private List<TimeSlotView> timeSlotsFor(LocalDate selectedDate, LocalDate today) {
+    private List<TimeSlotView> timeSlotsFor(Room room, LocalDate selectedDate, LocalDate today, User selectedUser) {
         List<TimeSlotView> slots = new ArrayList<>();
         boolean sunday = selectedDate.getDayOfWeek() == DayOfWeek.SUNDAY;
         LocalTime nowTime = LocalTime.now(clock.withZone(TimeConfig.CAMPUS_ZONE));
         for (int hour = 8; hour < 18; hour++) {
             LocalTime start = LocalTime.of(hour, 0);
             LocalTime end = LocalTime.of(hour + 1, 0);
-            String label;
-            if (sunday) {
-                label = "Unavailable";
-            } else if (selectedDate.isBefore(today)) {
-                label = "Past";
-            } else if (selectedDate.isEqual(today) && !start.isAfter(nowTime)) {
-                // At or before current time means past (09:00 is past at 09:00).
-                label = "Past";
-            } else {
-                label = "Free";
-            }
-            slots.add(new TimeSlotView(start, end, label));
+            slots.add(new TimeSlotView(start, end, labelFor(room, selectedDate, today, nowTime, sunday, start, selectedUser)));
         }
         return slots;
+    }
+
+    private String labelFor(Room room, LocalDate selectedDate, LocalDate today, LocalTime nowTime,
+                            boolean sunday, LocalTime start, User selectedUser) {
+        if (sunday) {
+            return "Unavailable";
+        }
+        if (selectedDate.isBefore(today) || (selectedDate.isEqual(today) && !start.isAfter(nowTime))) {
+            // At or before current time means past (09:00 is past at 09:00).
+            return "Past";
+        }
+        if (room.getKind() == RoomKind.RESTRICTED_ROOM && selectedUser.getRole() == Role.STUDENT) {
+            return "Staff only";
+        }
+        return "Free";
     }
 }
