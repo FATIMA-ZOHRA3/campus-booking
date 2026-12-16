@@ -29,4 +29,8 @@ public class TimeSlotView {
     public String getDisplay() {
         return String.format("%02d:00-%02d:00", start.getHour(), end.getHour());
     }
+
+    public boolean isBookable() {
+        return "Free".equals(label);
+    }
 }

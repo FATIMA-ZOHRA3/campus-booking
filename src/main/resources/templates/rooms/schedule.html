@@ -32,7 +32,10 @@
         <tbody>
         <tr th:each="slot : ${timeSlots}">
             <td th:text="${slot.display}">08:00-09:00</td>
-            <td th:text="${slot.label}">Free</td>
+            <td>
+                <span th:text="${slot.label}">Free</span>
+                <button th:if="${slot.bookable}" type="button">Book</button>
+            </td>
         </tr>
         </tbody>
     </table>
