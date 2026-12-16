@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.time.Clock;
-import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,9 @@ class RoomScheduleSlotLabelTest {
         @Primary
         Clock clock() {
             // 2026-12-15 is a Tuesday in Africa/Casablanca; local time is 09:00.
-            return Clock.fixed(Instant.parse("2026-12-15T08:00:00Z"), ZoneId.of("Africa/Casablanca"));
+            return Clock.fixed(
+                    LocalDateTime.of(2026, 12, 15, 9, 0).atZone(ZoneId.of("Africa/Casablanca")).toInstant(),
+                    ZoneId.of("Africa/Casablanca"));
         }
     }
 
