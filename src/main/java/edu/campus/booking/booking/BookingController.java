@@ -1,11 +1,18 @@
 package edu.campus.booking.booking;
 
+import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 
+import edu.campus.booking.TimeConfig;
 import edu.campus.booking.room.Room;
+import edu.campus.booking.room.RoomKind;
 import edu.campus.booking.room.RoomRepository;
+import edu.campus.booking.user.Role;
 import edu.campus.booking.user.SelectedUserService;
+import edu.campus.booking.user.User;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -19,13 +26,16 @@ public class BookingController {
     private final BookingRepository bookingRepository;
     private final RoomRepository roomRepository;
     private final SelectedUserService selectedUserService;
+    private final Clock clock;
 
     public BookingController(BookingRepository bookingRepository,
                              RoomRepository roomRepository,
-                             SelectedUserService selectedUserService) {
+                             SelectedUserService selectedUserService,
+                             Clock clock) {
         this.bookingRepository = bookingRepository;
         this.roomRepository = roomRepository;
         this.selectedUserService = selectedUserService;
+        this.clock = clock;
     }
 
     @PostMapping("/bookings")
@@ -37,7 +47,31 @@ public class BookingController {
                                 RedirectAttributes redirectAttributes) {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new IllegalArgumentException("Room not found: " + roomId));
-        Booking booking = new Booking(room, date, timeSlotStart, selectedUserService.getSelectedUser(session));
+        User selectedUser = selectedUserService.getSelectedUser(session);
+        if (room.getKind() == RoomKind.RESTRICTED_ROOM && selectedUser.getRole() == Role.STUDENT) {
+            redirectAttributes.addFlashAttribute("message", "This room can only be booked by staff.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
+        if (date.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            redirectAttributes.addFlashAttribute("message", "Rooms cannot be booked on Sunday.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
+        LocalDateTime now = LocalDateTime.now(clock.withZone(TimeConfig.CAMPUS_ZONE));
+        if (!date.atTime(timeSlotStart).isAfter(now)) {
+            redirectAttributes.addFlashAttribute("message", "Past time slots cannot be booked.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
+        if (date.isAfter(now.toLocalDate().plusDays(14))) {
+            redirectAttributes.addFlashAttribute("message", "Bookings can be made at most 14 days in advance.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
+        boolean alreadyBooked = bookingRepository.findByRoomAndDate(room, date).stream()
+                .anyMatch(booking -> booking.getTimeSlotStart().equals(timeSlotStart));
+        if (alreadyBooked) {
+            redirectAttributes.addFlashAttribute("message", "This time slot is already booked.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
+        Booking booking = new Booking(room, date, timeSlotStart, selectedUser);
         bookingRepository.save(booking);
         redirectAttributes.addFlashAttribute("message", "Booking confirmed.");
         return "redirect:/rooms/" + roomId + "?date=" + date;

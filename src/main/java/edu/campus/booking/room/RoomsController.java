@@ -66,14 +66,19 @@ public class RoomsController {
         LocalDate today = LocalDate.now(clock.withZone(TimeConfig.CAMPUS_ZONE));
         LocalDate maxDate = today.plusDays(14);
         LocalDate selectedDate = (date == null) ? today : date;
+        boolean hasFlashMessage = model.containsAttribute("message");
 
         String message = null;
         if (selectedDate.isAfter(maxDate)) {
             message = "Bookings can be made at most 14 days in advance.";
-            selectedDate = today;
+            if (!hasFlashMessage) {
+                selectedDate = today;
+            }
         } else if (selectedDate.isBefore(today)) {
             message = "Past time slots cannot be booked.";
-            selectedDate = today;
+            if (!hasFlashMessage) {
+                selectedDate = today;
+            }
         }
 
         User selectedUser = selectedUserService.getSelectedUser(session);

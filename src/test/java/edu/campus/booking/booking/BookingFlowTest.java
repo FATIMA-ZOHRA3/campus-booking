@@ -148,6 +148,226 @@ class BookingFlowTest {
     }
 
     @Test
+    void studentCannotBookRestrictedRoom() throws Exception {
+        Room room = room("Staff Meeting Room C301");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        MockHttpSession session = selectedUserSession(alice);
+
+        MvcResult bookingResult = mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", "2026-12-16")
+                        .param("start", "10:00")
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=2026-12-16"))
+                .andExpect(flash().attribute("message", "This room can only be booked by staff."))
+                .andReturn();
+
+        String redirectedPage = mockMvc.perform(get(bookingResult.getResponse().getRedirectedUrl()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Staff only")))
+                .andExpect(content().string(not(containsString("Booked by you"))))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertEquals(1, countOccurrences(redirectedPage, "This room can only be booked by staff."));
+    }
+
+    @Test
+    void bookingOnSundayIsRefused() throws Exception {
+        Room room = room("Lecture Hall A101");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        LocalDate date = LocalDate.of(2026, 12, 20);
+        int bookingsBefore = bookingRepository.findByRoomAndDate(room, date).size();
+        MockHttpSession session = selectedUserSession(alice);
+
+        MvcResult bookingResult = mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", date.toString())
+                        .param("start", "10:00")
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                .andExpect(flash().attribute("message", "Rooms cannot be booked on Sunday."))
+                .andReturn();
+
+        String redirectedPage = mockMvc.perform(get(bookingResult.getResponse().getRedirectedUrl()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Rooms cannot be booked on Sunday.")))
+                .andExpect(content().string(not(containsString("Booked by you"))))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertEquals(1, countOccurrences(redirectedPage, "Rooms cannot be booked on Sunday."));
+        assertEquals(bookingsBefore, bookingRepository.findByRoomAndDate(room, date).size());
+    }
+
+    @Test
+    void bookingTimeSlotAtCurrentTimeIsRefusedAsPast() throws Exception {
+        Room room = room("Lecture Hall A101");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        LocalDate date = LocalDate.of(2026, 12, 15);
+        int bookingsBefore = bookingRepository.findByRoomAndDate(room, date).size();
+        MockHttpSession session = selectedUserSession(alice);
+
+        MvcResult bookingResult = mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", date.toString())
+                        .param("start", "09:00")
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                .andExpect(flash().attribute("message", "Past time slots cannot be booked."))
+                .andReturn();
+
+        String redirectedPage = mockMvc.perform(get(bookingResult.getResponse().getRedirectedUrl()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Past time slots cannot be booked.")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertFalse(rowContaining(redirectedPage, "09:00-10:00").contains("Booked by you"));
+        assertEquals(1, countOccurrences(redirectedPage, "Past time slots cannot be booked."));
+        assertEquals(bookingsBefore, bookingRepository.findByRoomAndDate(room, date).size());
+    }
+
+    @Test
+    void bookingPastDateReturnsToThatDate() throws Exception {
+        Room room = room("Lecture Hall A101");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        LocalDate date = LocalDate.of(2026, 12, 14);
+        int bookingsBefore = bookingRepository.findByRoomAndDate(room, date).size();
+        MockHttpSession session = selectedUserSession(alice);
+
+        MvcResult bookingResult = mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", date.toString())
+                        .param("start", "10:00")
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                .andExpect(flash().attribute("message", "Past time slots cannot be booked."))
+                .andReturn();
+
+        String redirectedPage = mockMvc.perform(get(bookingResult.getResponse().getRedirectedUrl()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"2026-12-14\"")))
+                .andExpect(content().string(containsString("Past time slots cannot be booked.")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertEquals(1, countOccurrences(redirectedPage, "Past time slots cannot be booked."));
+        assertEquals(bookingsBefore, bookingRepository.findByRoomAndDate(room, date).size());
+    }
+
+    @Test
+    void bookingMoreThan14DaysAheadIsRefused() throws Exception {
+        Room room = room("Lecture Hall A101");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        LocalDate date = LocalDate.of(2026, 12, 30);
+        int bookingsBefore = bookingRepository.findByRoomAndDate(room, date).size();
+        MockHttpSession session = selectedUserSession(alice);
+
+        MvcResult bookingResult = mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", date.toString())
+                        .param("start", "10:00")
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                .andExpect(flash().attribute("message", "Bookings can be made at most 14 days in advance."))
+                .andReturn();
+
+        String redirectedPage = mockMvc.perform(get(bookingResult.getResponse().getRedirectedUrl()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"2026-12-30\"")))
+                .andExpect(content().string(containsString("Bookings can be made at most 14 days in advance.")))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertEquals(1, countOccurrences(redirectedPage, "Bookings can be made at most 14 days in advance."));
+        assertEquals(bookingsBefore, bookingRepository.findByRoomAndDate(room, date).size());
+    }
+
+    @Test
+    void alreadyBookedTimeSlotIsRefusedWithoutCreatingAnotherBooking() throws Exception {
+        Room room = room("Lecture Hall A101");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        User bob = userRepository.findByName("Bob").orElseThrow();
+        LocalDate date = LocalDate.of(2026, 12, 22);
+        bookingRepository.save(new Booking(room, date, LocalTime.of(13, 0), bob));
+        MockHttpSession session = selectedUserSession(alice);
+
+        MvcResult bookingResult = mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", date.toString())
+                        .param("start", "13:00")
+                        .session(session))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                .andExpect(flash().attribute("message", "This time slot is already booked."))
+                .andReturn();
+
+        String redirectedPage = mockMvc.perform(get(bookingResult.getResponse().getRedirectedUrl()).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Booked by Bob")))
+                .andExpect(content().string(not(containsString("Booked by you"))))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertEquals(1, countOccurrences(redirectedPage, "This time slot is already booked."));
+        assertEquals(1, bookingRepository.findByRoomAndDate(room, date).size());
+    }
+
+    @Test
+    void bookingValidationShowsOnlyTheFirstErrorInRequiredOrder() throws Exception {
+        Room restrictedRoom = room("Staff Meeting Room C301");
+        Room standardRoom = room("Lecture Hall A101");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        User bob = userRepository.findByName("Bob").orElseThrow();
+
+        LocalDate distantSunday = LocalDate.of(2027, 1, 3);
+        bookingRepository.save(new Booking(restrictedRoom, distantSunday, LocalTime.of(10, 0), bob));
+        mockMvc.perform(post("/bookings")
+                        .param("roomId", restrictedRoom.getId().toString())
+                        .param("date", distantSunday.toString())
+                        .param("start", "10:00")
+                        .session(selectedUserSession(alice)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("message", "This room can only be booked by staff."));
+
+        LocalDate pastSunday = LocalDate.of(2026, 12, 13);
+        bookingRepository.save(new Booking(standardRoom, pastSunday, LocalTime.of(10, 0), bob));
+        mockMvc.perform(post("/bookings")
+                        .param("roomId", standardRoom.getId().toString())
+                        .param("date", pastSunday.toString())
+                        .param("start", "10:00")
+                        .session(selectedUserSession(alice)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("message", "Rooms cannot be booked on Sunday."));
+
+        LocalDate today = LocalDate.of(2026, 12, 15);
+        bookingRepository.save(new Booking(standardRoom, today, LocalTime.of(9, 0), bob));
+        mockMvc.perform(post("/bookings")
+                        .param("roomId", standardRoom.getId().toString())
+                        .param("date", today.toString())
+                        .param("start", "09:00")
+                        .session(selectedUserSession(alice)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("message", "Past time slots cannot be booked."));
+
+        LocalDate beyondLimit = LocalDate.of(2026, 12, 30);
+        bookingRepository.save(new Booking(standardRoom, beyondLimit, LocalTime.of(10, 0), bob));
+        mockMvc.perform(post("/bookings")
+                        .param("roomId", standardRoom.getId().toString())
+                        .param("date", beyondLimit.toString())
+                        .param("start", "10:00")
+                        .session(selectedUserSession(alice)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("message", "Bookings can be made at most 14 days in advance."));
+    }
+
+    @Test
     void bookingConfirmationIsShownOnceAfterRedirectAndNotOnNextScheduleRequest() throws Exception {
         Room room = room("Lecture Hall A101");
         User alice = userRepository.findByName("Alice").orElseThrow();
