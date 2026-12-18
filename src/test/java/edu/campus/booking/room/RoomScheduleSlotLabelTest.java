@@ -87,7 +87,7 @@ class RoomScheduleSlotLabelTest {
                 .andReturn();
 
         String html = result.getResponse().getContentAsString();
-        assertEquals(8, countOccurrences(html, "<button type=\"button\">Book</button>"),
+        assertEquals(8, countOccurrences(html, "<button type=\"submit\">Book</button>"),
                 "Book button should appear only on the 8 non-past Free slots");
     }
 
@@ -107,7 +107,7 @@ class RoomScheduleSlotLabelTest {
                 .andReturn();
 
         String html = result.getResponse().getContentAsString();
-        assertEquals(8, countOccurrences(html, "<button type=\"button\">Book</button>"),
+        assertEquals(8, countOccurrences(html, "<button type=\"submit\">Book</button>"),
                 "Book button should appear only on the 8 non-past Free slots for a Student on a Standard Room");
     }
 
@@ -123,7 +123,7 @@ class RoomScheduleSlotLabelTest {
         assertEquals(2, countOccurrences(aliceHtml, ">Past<"), "Alice should see exactly 2 past slots");
         assertEquals(8, countOccurrences(aliceHtml, ">Staff only<"), "Alice should see Staff only on 8 non-past slots");
         assertEquals(0, countOccurrences(aliceHtml, ">Free<"), "Alice should see no Free slots on Restricted Room");
-        assertEquals(0, countOccurrences(aliceHtml, "<button type=\"button\">Book</button>"), "Alice should see no Book button");
+        assertEquals(0, countOccurrences(aliceHtml, "<button type=\"submit\">Book</button>"), "Alice should see no Book button");
 
         // Bob (Staff)
         User bob = userRepository.findByName("Bob").orElseThrow();
@@ -136,7 +136,7 @@ class RoomScheduleSlotLabelTest {
         assertEquals(2, countOccurrences(bobHtml, ">Past<"), "Bob should see exactly 2 past slots");
         assertEquals(0, countOccurrences(bobHtml, ">Staff only<"), "Bob should never see Staff only");
         assertEquals(8, countOccurrences(bobHtml, ">Free<"), "Bob should see Free on 8 non-past slots");
-        assertEquals(8, countOccurrences(bobHtml, "<button type=\"button\">Book</button>"), "Bob should see Book only on Free slots");
+        assertEquals(8, countOccurrences(bobHtml, "<button type=\"submit\">Book</button>"), "Bob should see Book only on Free slots");
     }
 
     @Test

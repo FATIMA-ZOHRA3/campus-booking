@@ -5,7 +5,9 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -17,6 +19,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import edu.campus.booking.TimeConfig;
+import edu.campus.booking.booking.Booking;
+import edu.campus.booking.booking.BookingRepository;
 import edu.campus.booking.user.Role;
 import edu.campus.booking.user.SelectedUserService;
 import edu.campus.booking.user.User;
@@ -25,11 +29,14 @@ import edu.campus.booking.user.User;
 public class RoomsController {
 
     private final RoomRepository roomRepository;
+    private final BookingRepository bookingRepository;
     private final SelectedUserService selectedUserService;
     private final Clock clock;
 
-    public RoomsController(RoomRepository roomRepository, SelectedUserService selectedUserService, Clock clock) {
+    public RoomsController(RoomRepository roomRepository, BookingRepository bookingRepository,
+                           SelectedUserService selectedUserService, Clock clock) {
         this.roomRepository = roomRepository;
+        this.bookingRepository = bookingRepository;
         this.selectedUserService = selectedUserService;
         this.clock = clock;
     }
@@ -75,7 +82,9 @@ public class RoomsController {
         model.addAttribute("today", today);
         model.addAttribute("maxDate", maxDate);
         model.addAttribute("sunday", selectedDate.getDayOfWeek() == DayOfWeek.SUNDAY);
-        model.addAttribute("message", message);
+        if (message != null || !model.containsAttribute("message")) {
+            model.addAttribute("message", message);
+        }
         model.addAttribute("timeSlots", timeSlotsFor(room, selectedDate, today, selectedUser));
         return "rooms/schedule";
     }
@@ -84,22 +93,32 @@ public class RoomsController {
         List<TimeSlotView> slots = new ArrayList<>();
         boolean sunday = selectedDate.getDayOfWeek() == DayOfWeek.SUNDAY;
         LocalTime nowTime = LocalTime.now(clock.withZone(TimeConfig.CAMPUS_ZONE));
+        Map<LocalTime, Booking> bookingsByStart = new HashMap<>();
+        for (Booking booking : bookingRepository.findByRoomAndDate(room, selectedDate)) {
+            bookingsByStart.putIfAbsent(booking.getTimeSlotStart(), booking);
+        }
         for (int hour = 8; hour < 18; hour++) {
             LocalTime start = LocalTime.of(hour, 0);
             LocalTime end = LocalTime.of(hour + 1, 0);
-            slots.add(new TimeSlotView(start, end, labelFor(room, selectedDate, today, nowTime, sunday, start, selectedUser)));
+            slots.add(new TimeSlotView(start, end,
+                    labelFor(room, selectedDate, today, nowTime, sunday, start, selectedUser, bookingsByStart.get(start))));
         }
         return slots;
     }
 
     private String labelFor(Room room, LocalDate selectedDate, LocalDate today, LocalTime nowTime,
-                            boolean sunday, LocalTime start, User selectedUser) {
+                            boolean sunday, LocalTime start, User selectedUser, Booking booking) {
         if (sunday) {
             return "Unavailable";
         }
         if (selectedDate.isBefore(today) || (selectedDate.isEqual(today) && !start.isAfter(nowTime))) {
             // At or before current time means past (09:00 is past at 09:00).
             return "Past";
+        }
+        if (booking != null) {
+            return booking.getOwner().getId().equals(selectedUser.getId())
+                    ? "Booked by you"
+                    : "Booked by " + booking.getOwner().getName();
         }
         if (room.getKind() == RoomKind.RESTRICTED_ROOM && selectedUser.getRole() == Role.STUDENT) {
             return "Staff only";

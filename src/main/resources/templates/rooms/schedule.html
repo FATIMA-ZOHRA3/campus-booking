@@ -34,7 +34,12 @@
             <td th:text="${slot.display}">08:00-09:00</td>
             <td>
                 <span th:text="${slot.label}">Free</span>
-                <button th:if="${slot.bookable}" type="button">Book</button>
+                <form th:if="${slot.bookable}" th:action="@{/bookings}" method="post" style="display:inline">
+                    <input type="hidden" name="roomId" th:value="${room.id}"/>
+                    <input type="hidden" name="date" th:value="${selectedDate}"/>
+                    <input type="hidden" name="start" th:value="${slot.start}"/>
+                    <button type="submit">Book</button>
+                </form>
             </td>
         </tr>
         </tbody>
