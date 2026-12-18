@@ -20,7 +20,7 @@
         <button type="submit">View schedule</button>
     </form>
 
-    <p th:if="${sunday}" style="margin-top:1rem; font-weight:600;">Rooms cannot be booked on Sunday.</p>
+    <p th:if="${sunday and message == null}" style="margin-top:1rem; font-weight:600;">Rooms cannot be booked on Sunday.</p>
 
     <table th:if="${!sunday}" style="margin-top:1rem;">
         <thead>
