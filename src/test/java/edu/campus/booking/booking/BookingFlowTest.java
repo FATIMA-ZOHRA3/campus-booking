@@ -89,6 +89,42 @@ class BookingFlowTest {
     }
 
     @Test
+    void bookingRequestForUnknownRoomRedirectsHomeWithoutCreatingBooking() throws Exception {
+        long bookingsBefore = bookingRepository.count();
+
+        mockMvc.perform(post("/bookings")
+                        .param("roomId", "9999")
+                        .param("date", "2026-12-16")
+                        .param("start", "10:00"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/"));
+
+        assertEquals(bookingsBefore, bookingRepository.count());
+    }
+
+    @Test
+    void invalidTimeSlotStartsAreRefusedWithoutCreatingBookings() throws Exception {
+        Room room = room("Lecture Hall A101");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        LocalDate date = LocalDate.of(2026, 12, 26);
+        MockHttpSession session = selectedUserSession(alice);
+        long bookingsBefore = bookingRepository.count();
+
+        for (String start : List.of("07:00", "12:30", "18:00")) {
+            mockMvc.perform(post("/bookings")
+                            .param("roomId", room.getId().toString())
+                            .param("date", date.toString())
+                            .param("start", start)
+                            .session(session))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                    .andExpect(flash().attribute("message", "Invalid time slot."));
+        }
+
+        assertEquals(bookingsBefore, bookingRepository.count());
+    }
+
+    @Test
     void requestUserOrOwnerParameterCannotChangeBookingOwnerFromSelectedUser() throws Exception {
         Room room = room("Lecture Hall A101");
         User alice = userRepository.findByName("Alice").orElseThrow();
@@ -171,6 +207,48 @@ class BookingFlowTest {
                 .getResponse()
                 .getContentAsString();
         assertEquals(1, countOccurrences(redirectedPage, "This room can only be booked by staff."));
+    }
+
+    @Test
+    void studentRestrictedRoomCheckPrecedesAlreadyBookedCheck() throws Exception {
+        Room room = room("Staff Meeting Room C301");
+        User alice = userRepository.findByName("Alice").orElseThrow();
+        User bob = userRepository.findByName("Bob").orElseThrow();
+        LocalDate date = LocalDate.of(2026, 12, 24);
+        LocalTime timeSlotStart = LocalTime.of(13, 0);
+        assertEquals(0, bookingRepository.findByRoomAndDate(room, date).size());
+
+        mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", date.toString())
+                        .param("start", timeSlotStart.toString())
+                        .session(selectedUserSession(bob)))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                .andExpect(flash().attribute("message", "Booking confirmed."));
+        assertEquals(1, bookingRepository.findByRoomAndDate(room, date).size());
+
+        MockHttpSession aliceSession = selectedUserSession(alice);
+        MvcResult aliceBookingResult = mockMvc.perform(post("/bookings")
+                        .param("roomId", room.getId().toString())
+                        .param("date", date.toString())
+                        .param("start", timeSlotStart.toString())
+                        .session(aliceSession))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/rooms/" + room.getId() + "?date=" + date))
+                .andExpect(flash().attribute("message", "This room can only be booked by staff."))
+                .andReturn();
+
+        String redirectedPage = mockMvc.perform(get(aliceBookingResult.getResponse().getRedirectedUrl())
+                        .session(aliceSession))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Booked by Bob")))
+                .andExpect(content().string(not(containsString("Booked by Alice"))))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertEquals(1, countOccurrences(redirectedPage, "This room can only be booked by staff."));
+        assertEquals(1, bookingRepository.findByRoomAndDate(room, date).size());
     }
 
     @Test

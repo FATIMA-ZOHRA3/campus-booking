@@ -5,6 +5,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Optional;
 
 import edu.campus.booking.TimeConfig;
 import edu.campus.booking.room.Room;
@@ -45,8 +46,19 @@ public class BookingController {
                                 @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime timeSlotStart,
                                 HttpSession session,
                                 RedirectAttributes redirectAttributes) {
-        Room room = roomRepository.findById(roomId)
-                .orElseThrow(() -> new IllegalArgumentException("Room not found: " + roomId));
+        Optional<Room> roomResult = roomRepository.findById(roomId);
+        if (roomResult.isEmpty()) {
+            return "redirect:/";
+        }
+        Room room = roomResult.get();
+        if (timeSlotStart.isBefore(LocalTime.of(8, 0))
+                || !timeSlotStart.isBefore(LocalTime.of(18, 0))
+                || timeSlotStart.getMinute() != 0
+                || timeSlotStart.getSecond() != 0
+                || timeSlotStart.getNano() != 0) {
+            redirectAttributes.addFlashAttribute("message", "Invalid time slot.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
         User selectedUser = selectedUserService.getSelectedUser(session);
         if (room.getKind() == RoomKind.RESTRICTED_ROOM && selectedUser.getRole() == Role.STUDENT) {
             redirectAttributes.addFlashAttribute("message", "This room can only be booked by staff.");
