@@ -13,8 +13,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(
+        name = "uk_booking_room_date_time_slot",
+        columnNames = {"room_id", "date", "time_slot_start"}))
 public class Booking {
 
     @Id

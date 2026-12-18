@@ -16,6 +16,7 @@ import edu.campus.booking.user.SelectedUserService;
 import edu.campus.booking.user.User;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -84,7 +85,12 @@ public class BookingController {
             return "redirect:/rooms/" + roomId + "?date=" + date;
         }
         Booking booking = new Booking(room, date, timeSlotStart, selectedUser);
-        bookingRepository.save(booking);
+        try {
+            bookingRepository.saveAndFlush(booking);
+        } catch (DataIntegrityViolationException exception) {
+            redirectAttributes.addFlashAttribute("message", "This time slot is already booked.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
         redirectAttributes.addFlashAttribute("message", "Booking confirmed.");
         return "redirect:/rooms/" + roomId + "?date=" + date;
     }
