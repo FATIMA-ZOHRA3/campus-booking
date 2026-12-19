@@ -84,6 +84,10 @@ public class BookingController {
             redirectAttributes.addFlashAttribute("message", "This time slot is already booked.");
             return "redirect:/rooms/" + roomId + "?date=" + date;
         }
+        if (bookingRepository.countUpcomingBookingsByOwner(selectedUser, now.toLocalDate(), now.toLocalTime()) >= 3) {
+            redirectAttributes.addFlashAttribute("message", "You already have 3 upcoming bookings.");
+            return "redirect:/rooms/" + roomId + "?date=" + date;
+        }
         Booking booking = new Booking(room, date, timeSlotStart, selectedUser);
         try {
             bookingRepository.saveAndFlush(booking);
