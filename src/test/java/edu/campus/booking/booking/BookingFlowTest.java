@@ -19,6 +19,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -61,6 +62,11 @@ class BookingFlowTest {
 
     @Autowired
     private BookingRepository bookingRepository;
+
+    @BeforeEach
+    void clearBookings() {
+        bookingRepository.deleteAll();
+    }
 
     @Test
     void selectedUserBooksFreeTimeSlotOnStandardRoomAndReturnsToSameSchedule() throws Exception {
