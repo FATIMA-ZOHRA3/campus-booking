@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+    <title>Cancel Booking - Campus room booking</title>
+</head>
+<body>
+<section class="card">
+    <h2>Cancel Booking</h2>
+    <p>Are you sure you want to cancel this booking?</p>
+    <p>
+        <strong th:text="${booking.room.name}">Room name</strong>
+        <span th:text="${booking.date}">2026-12-16</span>
+        <span th:text="${#temporals.format(booking.timeSlotStart, 'HH:mm') + '-' + #temporals.format(booking.timeSlotStart.plusHours(1), 'HH:mm')}">10:00-11:00</span>
+    </p>
+    <form th:action="@{'/bookings/' + ${booking.id} + '/cancel'}" method="post">
+        <button type="submit">Confirm cancellation</button>
+    </form>
+    <p><a th:href="@{/my-bookings}">Keep Booking</a></p>
+</section>
+</body>
+</html>

@@ -2,7 +2,12 @@ package edu.campus.booking.booking;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -94,6 +99,51 @@ class BookingLimitTest {
                 () -> assertEquals("You already have 3 upcoming bookings.",
                         bobResult.getFlashMap().get("message")),
                 () -> assertEquals(3, countBookingsOwnedBy(bob)));
+    }
+
+    @Test
+    void cancellingOneOfThreeUpcomingBookingsAllowsAnotherBooking() throws Exception {
+        Room room = room("Lecture Hall A101");
+        User alice = user("Alice");
+        LocalDate existingDate = LocalDate.of(2026, 12, 21);
+        seedBookings(alice, room, existingDate,
+                LocalTime.of(10, 0), LocalTime.of(11, 0), LocalTime.of(12, 0));
+        MockHttpSession session = new MockHttpSession();
+        session.setAttribute("selectedUserId", alice.getId());
+
+        LocalDate requestedDate = LocalDate.of(2026, 12, 22);
+        MvcResult refusedFourthBooking = postBooking(room, requestedDate, LocalTime.of(13, 0), alice);
+        Booking bookingToCancel = bookingRepository.findAll().stream()
+                .filter(booking -> booking.getOwner().getId().equals(alice.getId()))
+                .findFirst()
+                .orElseThrow();
+
+        assertAll(
+                () -> assertEquals("You already have 3 upcoming bookings.",
+                        refusedFourthBooking.getFlashMap().get("message")),
+                () -> assertEquals(3, countBookingsOwnedBy(alice)));
+
+        String confirmationPath = "/bookings/" + bookingToCancel.getId() + "/cancel";
+        mockMvc.perform(get(confirmationPath).session(session))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Are you sure you want to cancel this booking?")));
+
+        MvcResult cancellation = mockMvc.perform(post(confirmationPath).session(session))
+                .andReturn();
+        assertAll(
+                () -> assertEquals(302, cancellation.getResponse().getStatus()),
+                () -> assertEquals("Booking cancelled.", cancellation.getFlashMap().get("message")),
+                () -> assertEquals(2, countBookingsOwnedBy(alice)));
+
+        MvcResult replacementBooking = postBooking(room, requestedDate, LocalTime.of(13, 0), alice);
+        assertAll(
+                () -> assertEquals("Booking confirmed.",
+                        replacementBooking.getFlashMap().get("message")),
+                () -> assertEquals(3, countBookingsOwnedBy(alice)),
+                () -> assertTrue(bookingRepository.findAll().stream()
+                        .anyMatch(booking -> booking.getOwner().getId().equals(alice.getId())
+                                && booking.getDate().equals(requestedDate)
+                                && booking.getTimeSlotStart().equals(LocalTime.of(13, 0)))));
     }
 
     @Test

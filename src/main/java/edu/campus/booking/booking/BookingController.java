@@ -21,6 +21,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -51,6 +52,44 @@ public class BookingController {
                 selectedUser, now.toLocalDate(), now.toLocalTime());
         model.addAttribute("upcomingBookings", upcomingBookings);
         return "booking/my-bookings";
+    }
+
+    @GetMapping("/bookings/{id}/cancel")
+    public String confirmCancellation(@PathVariable Long id,
+                                      Model model,
+                                      RedirectAttributes redirectAttributes) {
+        Optional<Booking> booking = bookingRepository.findById(id);
+        if (booking.isEmpty()) {
+            redirectAttributes.addFlashAttribute("message", "This booking no longer exists.");
+            return "redirect:/my-bookings";
+        }
+        model.addAttribute("booking", booking.get());
+        return "booking/cancel-confirmation";
+    }
+
+    @PostMapping("/bookings/{id}/cancel")
+    public String cancelBooking(@PathVariable Long id,
+                                HttpSession session,
+                                RedirectAttributes redirectAttributes) {
+        Optional<Booking> bookingResult = bookingRepository.findById(id);
+        if (bookingResult.isEmpty()) {
+            redirectAttributes.addFlashAttribute("message", "This booking no longer exists.");
+            return "redirect:/my-bookings";
+        }
+        Booking booking = bookingResult.get();
+        User selectedUser = selectedUserService.getSelectedUser(session);
+        if (!booking.getOwner().getId().equals(selectedUser.getId())) {
+            redirectAttributes.addFlashAttribute("message", "You can only cancel your own bookings.");
+            return "redirect:/my-bookings";
+        }
+        LocalDateTime now = LocalDateTime.now(clock.withZone(TimeConfig.CAMPUS_ZONE));
+        if (!booking.getDate().atTime(booking.getTimeSlotStart()).isAfter(now)) {
+            redirectAttributes.addFlashAttribute("message", "This booking can no longer be cancelled.");
+            return "redirect:/my-bookings";
+        }
+        bookingRepository.delete(booking);
+        redirectAttributes.addFlashAttribute("message", "Booking cancelled.");
+        return "redirect:/my-bookings";
     }
 
     @PostMapping("/bookings")

@@ -7,6 +7,7 @@
 <body>
 <section class="card">
     <h2>My Bookings</h2>
+    <div th:if="${message != null}" class="message" th:text="${message}">Message</div>
     <table th:if="${!#lists.isEmpty(upcomingBookings)}">
         <thead>
         <tr>
@@ -21,7 +22,7 @@
             <td th:text="${booking.room.name}">Room name</td>
             <td th:text="${booking.date}">2026-12-16</td>
             <td th:text="${#temporals.format(booking.timeSlotStart, 'HH:mm') + '-' + #temporals.format(booking.timeSlotStart.plusHours(1), 'HH:mm')}">08:00-09:00</td>
-            <td><button type="button">Cancel</button></td>
+            <td><a th:href="@{'/bookings/' + ${booking.id} + '/cancel'}">Cancel</a></td>
         </tr>
         </tbody>
     </table>
