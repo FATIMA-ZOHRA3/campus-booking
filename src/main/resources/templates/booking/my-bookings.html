@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: layout(~{::title}, ~{::section})}">
+<head>
+    <title>My Bookings - Campus room booking</title>
+</head>
+<body>
+<section class="card">
+    <h2>My Bookings</h2>
+    <table th:if="${!#lists.isEmpty(upcomingBookings)}">
+        <thead>
+        <tr>
+            <th>Room</th>
+            <th>Date</th>
+            <th>Time Slot</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="booking : ${upcomingBookings}">
+            <td th:text="${booking.room.name}">Room name</td>
+            <td th:text="${booking.date}">2026-12-16</td>
+            <td th:text="${#temporals.format(booking.timeSlotStart, 'HH:mm') + '-' + #temporals.format(booking.timeSlotStart.plusHours(1), 'HH:mm')}">08:00-09:00</td>
+            <td><button type="button">Cancel</button></td>
+        </tr>
+        </tbody>
+    </table>
+    <p th:if="${#lists.isEmpty(upcomingBookings)}">You have no upcoming bookings.</p>
+</section>
+</body>
+</html>

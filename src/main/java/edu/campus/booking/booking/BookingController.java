@@ -5,6 +5,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import edu.campus.booking.TimeConfig;
@@ -18,6 +19,8 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
@@ -38,6 +41,16 @@ public class BookingController {
         this.roomRepository = roomRepository;
         this.selectedUserService = selectedUserService;
         this.clock = clock;
+    }
+
+    @GetMapping("/my-bookings")
+    public String myBookings(HttpSession session, Model model) {
+        User selectedUser = selectedUserService.getSelectedUser(session);
+        LocalDateTime now = LocalDateTime.now(clock.withZone(TimeConfig.CAMPUS_ZONE));
+        List<Booking> upcomingBookings = bookingRepository.findUpcomingBookingsByOwner(
+                selectedUser, now.toLocalDate(), now.toLocalTime());
+        model.addAttribute("upcomingBookings", upcomingBookings);
+        return "booking/my-bookings";
     }
 
     @PostMapping("/bookings")
